@@ -3,6 +3,7 @@ import {
   scryptSync,
   timingSafeEqual,
 } from 'node:crypto';
+import { compare as compareBcrypt } from 'bcryptjs';
 
 import jwt from 'jsonwebtoken';
 
@@ -12,6 +13,48 @@ import {
 } from '../repositories/userRepository.ts';
 
 import { AppError } from '../utils/errors.ts';
+
+function hashPassword(password: string): string {
+  const salt = randomBytes(16).toString('hex');
+  const hash = scryptSync(password, salt, 32).toString('hex');
+  return `${salt}:${hash}`;
+}
+
+function isScryptHash(value: string): boolean {
+  const [salt, hash, extra] = value.split(':');
+  return (
+    extra === undefined &&
+    /^[\da-f]{32}$/i.test(salt ?? '') &&
+    /^[\da-f]{64}$/i.test(hash ?? '')
+  );
+}
+
+function isBcryptHash(value: string): boolean {
+  return /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/.test(value);
+}
+
+async function passwordMatches(
+  password: string,
+  storedPassword: string,
+): Promise<boolean> {
+  if (isScryptHash(storedPassword)) {
+    const [salt, storedHash] = storedPassword.split(':');
+    const providedHash = scryptSync(password, salt, 32);
+    const expectedHash = Buffer.from(storedHash, 'hex');
+    return (
+      expectedHash.length === providedHash.length &&
+      timingSafeEqual(expectedHash, providedHash)
+    );
+  }
+
+  if (isBcryptHash(storedPassword)) {
+    return compareBcrypt(password, storedPassword);
+  }
+
+  const provided = Buffer.from(password, 'utf8');
+  const stored = Buffer.from(storedPassword, 'utf8');
+  return provided.length === stored.length && timingSafeEqual(provided, stored);
+}
 
 export class UserService {
   private repo: UserRepository;
@@ -48,18 +91,10 @@ export class UserService {
     const name = input.name.trim();
     const email = input.email.trim().toLowerCase();
 
-    const salt = randomBytes(16).toString('hex');
-
-    const hash = scryptSync(
-      input.password,
-      salt,
-      32,
-    ).toString('hex');
-
     const row = await this.repo.create({
       name,
       email,
-      passwordHash: `${salt}:${hash}`,
+      passwordHash: hashPassword(input.password),
       role,
     });
 
@@ -85,32 +120,32 @@ export class UserService {
     }
 
     const email = input.email.trim().toLowerCase();
-    const user = await this.repo.findByEmail(email);
+    let user = await this.repo.findByEmail(email);
 
     if (!user) {
       throw new AppError(401, 'Email atau password salah');
     }
 
-    // Password tersimpan dengan format salt:hash
-    const [salt, storedHash] = user.passwordHash.split(':');
-
-    if (!salt || !storedHash) {
+    if (!(await passwordMatches(input.password, user.passwordHash))) {
       throw new AppError(401, 'Email atau password salah');
     }
 
-    const hashedPassword = scryptSync(
-      input.password,
-      salt,
-      32,
-    );
-
-    const originalHash = Buffer.from(storedHash, 'hex');
-
-    if (
-      originalHash.length !== hashedPassword.length ||
-      !timingSafeEqual(originalHash, hashedPassword)
-    ) {
-      throw new AppError(401, 'Email atau password salah');
+    if (!isScryptHash(user.passwordHash)) {
+      const updated = await this.repo.updatePasswordHash(
+        user.id,
+        user.passwordHash,
+        hashPassword(input.password),
+      );
+      if (!updated) {
+        const latestUser = await this.repo.findByEmail(email);
+        if (
+          !latestUser ||
+          !(await passwordMatches(input.password, latestUser.passwordHash))
+        ) {
+          throw new AppError(401, 'Email atau password salah');
+        }
+        user = latestUser;
+      }
     }
 
     const secret = process.env.JWT_SECRET;

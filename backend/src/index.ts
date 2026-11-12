@@ -1,4 +1,4 @@
-
+import cors from 'cors';
 import express, {
   type Request,
   type Response,
@@ -23,6 +23,26 @@ import { auditRouter } from './routes/auditRouter.ts';
 
 const app: Application = express();
 const PORT = 3000;
+
+const allowedOrigins = new Set([
+  ...(process.env.CORS_ORIGIN ?? '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean),
+  'http://localhost:5173',
+  'http://localhost:5174',
+  'http://localhost:3000',
+]);
+
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.has(origin)) callback(null, true);
+      else callback(new Error('Origin tidak diizinkan oleh CORS'));
+    },
+  }),
+);
+app.use(express.json());
 
 app.use(express.json());
 

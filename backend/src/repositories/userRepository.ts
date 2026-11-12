@@ -1,4 +1,4 @@
-import { count, eq } from 'drizzle-orm';
+import { and, count, eq, sql } from 'drizzle-orm';
 import { getDb } from '../db/index.ts';
 import { users } from '../db/schema.ts';
 
@@ -50,9 +50,24 @@ export class UserRepository {
     const rows = await db
       .select()
       .from(users)
-      .where(eq(users.email, email));
+      .where(sql`LOWER(LTRIM(RTRIM(${users.email}))) = ${email}`);
 
     return rows[0];
+  }
+
+  async updatePasswordHash(
+    id: number,
+    currentPasswordHash: string,
+    nextPasswordHash: string,
+  ) {
+    const db = await getDb();
+    const rows = await db
+      .update(users)
+      .set({ passwordHash: nextPasswordHash })
+      .where(and(eq(users.id, id), eq(users.passwordHash, currentPasswordHash)))
+      .output();
+
+    return rows.length > 0;
   }
 
   // Mengambil user berdasarkan ID

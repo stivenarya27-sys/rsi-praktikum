@@ -71,6 +71,14 @@ DB_TRUST_SERVER_CERTIFICATE=true
 
 > Nilai yang mengandung `#` wajib dibungkus tanda kutip (dotenv menganggap `#` komentar).
 
+### Password akun lama
+
+Password baru disimpan menggunakan scrypt dalam format `salt:hash`. Untuk akun
+lama yang menyimpan password teks biasa atau hash bcrypt, backend memverifikasi
+format lamanya saat login berhasil lalu menggantinya dengan hash scrypt. Pastikan
+kolom `password_hash` di tabel `USERS` memiliki panjang yang cukup untuk hash
+(255 karakter sesuai schema).
+
 ## Langkah 3 — Definisikan schema (`src/db/schema.ts`)
 
 Kita memetakan tabel SQL Server ke objek TypeScript memakai `mssqlTable` dan
