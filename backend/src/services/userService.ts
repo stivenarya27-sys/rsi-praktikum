@@ -14,6 +14,8 @@ import {
 
 import { AppError } from '../utils/errors.ts';
 
+import type { ClientInfo } from '../utils/clientInfo.ts';
+import { AuditService } from './auditService.ts';
 function hashPassword(password: string): string {
   const salt = randomBytes(16).toString('hex');
   const hash = scryptSync(password, salt, 32).toString('hex');
@@ -58,9 +60,14 @@ async function passwordMatches(
 
 export class UserService {
   private repo: UserRepository;
+  private audit: AuditService;
 
-  constructor(repo: UserRepository = new UserRepository()) {
+  constructor(
+    repo: UserRepository = new UserRepository(),
+    audit: AuditService = new AuditService(),
+  ) {
     this.repo = repo;
+    this.audit = audit;
   }
 
   async getAll(params: {
@@ -108,10 +115,13 @@ export class UserService {
   }
 
   // LOGIN
-  async login(input: {
-    email?: string;
-    password?: string;
-  }) {
+  async login(
+    input: {
+      email?: string;
+      password?: string;
+    },
+    client: ClientInfo = { ip: null, userAgent: null },
+  ) {
     if (!input.email || !input.password) {
       throw new AppError(
         400,
@@ -127,6 +137,8 @@ export class UserService {
     }
 
     if (!(await passwordMatches(input.password, user.passwordHash))) {
+      // Password salah pada akun yang ada: catat LOGIN dengan result failed
+      await this.audit.recordAuth('LOGIN', user, client, 'failed');
       throw new AppError(401, 'Email atau password salah');
     }
 
@@ -165,12 +177,22 @@ export class UserService {
       },
     );
 
+        // Best-effort: kegagalan menulis audit tidak menggagalkan login
+    await this.audit.recordAuth('LOGIN', user, client, 'success');
+
     const { passwordHash, ...safeUser } = user;
 
     return {
       user: safeUser,
       token,
     };
+  }
+
+  // LOGOUT
+  // Token JWT bersifat stateless, jadi backend hanya mencatat audit LOGOUT.
+  // Client menghapus token. Kegagalan audit tidak menggagalkan logout.
+  async logout(user: { id: number; role: Role }, client: ClientInfo) {
+    await this.audit.recordAuth('LOGOUT', user, client, 'success');
   }
 
   // GET USER BERDASARKAN ID

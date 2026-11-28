@@ -11,7 +11,7 @@ interface AuthContextValue {
   dismissSessionExpired: () => void
   login: (input: LoginInput) => Promise<User>
   register: (input: RegisterInput) => Promise<User>
-  logout: () => void
+  logout: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -67,7 +67,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const register = useCallback((input: RegisterInput) => authApi.register(input), [])
 
   // Backend tidak punya endpoint logout, jadi logout = hapus token di client
-  const logout = useCallback(() => {
+  const logout = useCallback(async () => {
+    try {
+      await authApi.logout()
+    } catch {
+      // diabaikan
+    }
     localStorage.removeItem(TOKEN_KEY)
     setUser(null)
   }, [])

@@ -1,6 +1,4 @@
-
 import { Router } from 'express';
-
 import { UserController } from '../controllers/userController.ts';
 import { validateRequest } from '../utils/validate.ts';
 import { authenticateToken } from '../utils/auth.ts';
@@ -140,6 +138,30 @@ authRouter.get(
     */
 
     return userController.me(req, res);
+  },
+);
+
+// POST /api/v1/auth/logout
+// Logout: mencatat audit LOGOUT (client menghapus token)
+authRouter.post(
+  '/logout',
+  authenticateToken,
+  (req, res) => {
+    /*
+      #swagger.tags = ['Auth']
+      #swagger.summary = 'Logout user (mencatat audit LOGOUT)'
+      #swagger.security = [{
+        "BearerAuth": []
+      }]
+      #swagger.responses[200] = {
+        description: 'Logout berhasil'
+      }
+      #swagger.responses[401] = {
+        description: 'Token tidak ditemukan atau tidak valid'
+      }
+    */
+
+    return userController.logout(req, res);
   },
 );
 

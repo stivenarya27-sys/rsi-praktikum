@@ -1,46 +1,29 @@
 import type { Request, Response } from 'express';
+import type { GetAuditLogsQuery } from '../dtos/validationSchema.ts';
 import { AuditService } from '../services/auditService.ts';
-import type { AuthRequest } from '../utils/auth.ts';
 import { sendError } from '../utils/errors.ts';
 
 export class AuditController {
   private service = new AuditService();
 
+  // GET /audit-logs (query sudah divalidasi oleh middleware)
   async getAudits(req: Request, res: Response) {
     try {
-      const data = await this.service.getAudits();
+      const query = req.query as unknown as GetAuditLogsQuery;
+      const data = await this.service.list(query);
 
-      return res.json({
-        status: 'success',
-        message: 'Daftar audit log',
-        data,
-      });
+      return res.status(200).json({ status: 'success', data });
     } catch (error) {
       return sendError(res, error);
     }
   }
 
-  async createAudit(req: AuthRequest, res: Response) {
+  // GET /audit-logs/:id
+  async getAuditById(req: Request, res: Response) {
     try {
-      if (!req.user) {
-        return res
-          .status(401)
-          .json({ status: 'fail', message: 'Anda belum login' });
-      }
+      const data = await this.service.getById(Number(req.params.id));
 
-      const data = await this.service.createAudit({
-        userId: req.user.id, // dari token, bukan body
-        action: req.body.action,
-        targetTable: req.body.targetTable,
-        targetId: req.body.targetId,
-        metadata: req.body.metadata,
-      });
-
-      return res.status(201).json({
-        status: 'success',
-        message: 'Audit log berhasil ditambahkan',
-        data,
-      });
+      return res.status(200).json({ status: 'success', data });
     } catch (error) {
       return sendError(res, error);
     }
