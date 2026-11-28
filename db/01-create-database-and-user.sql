@@ -9,10 +9,11 @@ END
 GO
 
 -- 2) Login aplikasi (SQL Authentication).
+-- Ganti placeholder ini hanya pada salinan lokal sebelum membuat login.
 IF NOT EXISTS (SELECT 1 FROM sys.server_principals WHERE name = 'praktikum_user')
 BEGIN
     CREATE LOGIN praktikum_user
-        WITH PASSWORD = N'Praktikum2026!',
+        WITH PASSWORD = N'<SET_PASSWORD_LOCALLY>',
              DEFAULT_DATABASE = review_kantin;
 END
 GO
