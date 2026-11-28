@@ -67,3 +67,42 @@ export interface FieldError {
   field: string
   message: string
 }
+
+export interface AuditMetadata {
+  role?: string
+  ip_address?: string | null
+  user_agent?: string | null
+  result?: string
+  [key: string]: unknown
+}
+
+export interface AuditLog {
+  id: number
+  userId: number
+  userName: string
+  userEmail: string
+  action: string
+  targetTable: string
+  targetId: number
+  metadata: AuditMetadata | null
+  createdAt: string | null
+}
+
+export interface AuditPagination {
+  page: number
+  pageSize: number
+  total: number
+  totalPages: number
+}
+
+export interface AuditListResult {
+  items: AuditLog[]
+  pagination: AuditPagination
+}
+
+export interface AuditQuery {
+  page?: number
+  pageSize?: number
+  targetId?: number
+  userId?: number
+}

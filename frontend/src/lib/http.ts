@@ -21,7 +21,7 @@ http.interceptors.request.use((config) => {
   return config
 })
 
-const SKIP_PATHS = ['/auth/login', '/auth/register', '/auth/me']
+const SKIP_PATHS = ['/auth/login', '/auth/register', '/auth/me', '/auth/logout']
 
 // Jika backend membalas 401 saat user punya token, beri tahu seluruh aplikasi
 http.interceptors.response.use(

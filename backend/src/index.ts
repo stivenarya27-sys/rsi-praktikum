@@ -44,8 +44,6 @@ app.use(
 );
 app.use(express.json());
 
-app.use(express.json());
-
 // Swagger
 app.use('/docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 
@@ -78,7 +76,8 @@ app.use('/api/v1/menu-items', menuItemRouter);
 app.use('/api/v1/reviews', reviewRouter);
 app.use('/api/v1/likes', likeRouter);
 app.use('/api/v1/flags', flagRouter);
-app.use('/api/v1/audit', auditRouter);
+app.use('/api/v1/audit-logs', auditRouter);
+app.use('/api/audit-logs', auditRouter);
 
 // Rute tidak dikenal -> JSON
 app.use((req: Request, res: Response) => {
