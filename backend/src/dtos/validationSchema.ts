@@ -1,8 +1,15 @@
 import { z } from 'zod';
+import { ORDER_STATUSES } from '../types/order.ts';
+
+const MAX_SQL_INT = 2_147_483_647;
 
 // Validasi ID pada parameter URL
 export const idParamSchema = z.object({
-  id: z.coerce.number().int().positive('ID harus berupa bilangan positif'),
+  id: z.coerce
+    .number()
+    .int()
+    .positive('ID harus berupa bilangan positif')
+    .max(MAX_SQL_INT, 'ID melebihi batas SQL Server'),
 });
 
 // Validasi query GET /stalls
@@ -48,17 +55,73 @@ export const createLikeSchema = z.object({
   reviewId: z.coerce.number().int().positive('reviewId harus bilangan positif'),
 });
 
+export const createMenuItemSchema = z
+  .object({
+    stallId: z.coerce.number().int().positive(),
+    name: z.string().trim().min(1).max(100),
+    price: z.coerce.number().int().min(0),
+    isAvailable: z.boolean().optional(),
+  })
+  .strict();
+
+export const updateMenuItemSchema = createMenuItemSchema
+  .partial()
+  .refine((value) => Object.keys(value).length > 0, {
+    message: 'Minimal satu field harus diisi',
+  });
+
+export const createOrderSchema = z
+  .object({
+    phone: z.string().trim().min(1, 'Nomor telepon wajib diisi').max(40),
+    note: z.string().trim().max(200).optional(),
+    items: z
+      .array(
+        z
+          .object({
+            menuItemId: z.coerce.number().int().positive(),
+            quantity: z.coerce.number().int().min(1).max(99),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(50)
+      .refine(
+        (items) => new Set(items.map((item) => item.menuItemId)).size === items.length,
+        { message: 'Menu yang sama tidak boleh dikirim lebih dari sekali' },
+      ),
+  })
+  .strict();
+
+export const updateOrderStatusSchema = z
+  .object({
+    status: z.enum(ORDER_STATUSES),
+  })
+  .strict();
+
 // ---------------------------------------------------------------- Audit log
 
 // Tanggal harus berformat YYYY-MM-DD dan benar-benar ada di kalender
 function isRealDate(value: string): boolean {
   const [year, month, day] = value.split('-').map(Number) as [number, number, number];
-  const date = new Date(Date.UTC(year, month - 1, day));
-  return (
-    date.getUTCFullYear() === year &&
-    date.getUTCMonth() === month - 1 &&
-    date.getUTCDate() === day
-  );
+  if (year < 1 || month < 1 || month > 12) return false;
+
+  const isLeapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const daysInMonth = [
+    31,
+    isLeapYear ? 29 : 28,
+    31,
+    30,
+    31,
+    30,
+    31,
+    31,
+    30,
+    31,
+    30,
+    31,
+  ];
+
+  return day >= 1 && day <= daysInMonth[month - 1];
 }
 
 const dateOnly = z
@@ -87,11 +150,13 @@ export const getAuditLogsQuerySchema = z
       .number()
       .int()
       .positive('targetId harus bilangan bulat positif')
+      .max(MAX_SQL_INT, 'targetId melebihi batas SQL Server')
       .optional(),
     userId: z.coerce
       .number()
       .int()
       .positive('userId harus bilangan bulat positif')
+      .max(MAX_SQL_INT, 'userId melebihi batas SQL Server')
       .optional(),
     from: dateOnly.optional(),
     to: dateOnly.optional(),

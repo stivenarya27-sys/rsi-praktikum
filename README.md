@@ -13,9 +13,7 @@ Aplikasi web untuk melihat dan mengelola warung kantin, menu, ulasan, dan akun p
 
 - Node.js **22.18 atau lebih baru** dan npm
 - SQL Server yang dapat diakses dari backend
-- Database dan tabel aplikasi sudah dibuat di SQL Server
-
-> Repository ini tidak menyertakan skrip pembuatan maupun pengisian database. Siapkan database dan tabel sesuai pemetaan di `backend/src/db/schema.ts` sebelum menjalankan API.
+- SQL Server dan database aplikasi sudah disiapkan
 
 ## Instalasi
 
@@ -65,6 +63,19 @@ VITE_API_BASE_URL=http://localhost:3000/api/v1
 ```
 
 Saat menggunakan server development Vite, request `/api` otomatis diteruskan ke backend lokal. `VITE_API_BASE_URL` digunakan oleh frontend di luar mode development, misalnya saat preview atau deployment. Jangan commit file `.env` atau memasukkan kredensial asli ke repository.
+
+## Database
+
+Script SQL ada di folder `db/`. Jalankan sesuai urutan kebutuhan:
+
+1. `00-setup-mixed-mode.sql` hanya jika SQL Server perlu mengaktifkan SQL Authentication.
+2. `01-create-database-and-user.sql` membuat database dan user. Ganti placeholder password hanya pada salinan lokal sebelum membuat login baru.
+3. `02-schema.sql` membuat tabel aplikasi, termasuk ORDERS dan ORDER_ITEMS.
+4. `03-seed.sql` mengisi data contoh.
+5. `04-trigger.sql` memasang proteksi append-only AUDIT_LOGS.
+6. `05-audit-permissions.sql` membatasi permission user aplikasi pada AUDIT_LOGS.
+
+Gunakan akun SQL Server yang memiliki hak yang diperlukan untuk menjalankan script setup. Script permission audit harus dijalankan setelah tabel AUDIT_LOGS dan user database tersedia.
 
 ## Menjalankan aplikasi
 

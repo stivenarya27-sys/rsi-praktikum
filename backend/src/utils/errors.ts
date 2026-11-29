@@ -32,9 +32,9 @@ export function sendError(res: Response, error: unknown): Response {
   if (/FOREIGN KEY/i.test(text)) {
     return res.status(400).json({ status: 'fail', message: 'Data terkait tidak valid atau masih dipakai' });
   }
+  console.error('Unhandled request error:', error);
   return res.status(500).json({
     status: 'error',
     message: 'Terjadi kesalahan pada server',
-    error: error instanceof Error ? error.message : String(error),
   });
 }

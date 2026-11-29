@@ -6,6 +6,7 @@ import {
   decimal,
   datetime2,
 } from 'drizzle-orm/mssql-core';
+import { ORDER_STATUSES } from '../types/order.ts';
 
 export const users = mssqlTable('USERS', {
   id: int('id').primaryKey().identity(),
@@ -34,6 +35,34 @@ export const menuItems = mssqlTable('MENU_ITEMS', {
   name: nvarchar('name', { length: 100 }).notNull(),
   price: int('price').notNull(),
   isAvailable: bit('is_available').notNull(),
+});
+
+export const orders = mssqlTable('ORDERS', {
+  id: int('id').primaryKey().identity(),
+  orderCode: nvarchar('order_code', { length: 30 }).notNull().unique(),
+  customerId: int('customer_id').notNull().references(() => users.id),
+  customerName: nvarchar('customer_name', { length: 160 }).notNull(),
+  phone: nvarchar('phone', { length: 40 }).notNull(),
+  paymentMethod: nvarchar('payment_method', { length: 40 }).notNull(),
+  note: nvarchar('note', { length: 200 }),
+  total: int('total').notNull(),
+  status: nvarchar('status', {
+    length: 40,
+    enum: ORDER_STATUSES,
+  }).notNull(),
+  createdAt: datetime2('created_at').notNull(),
+});
+
+export const orderItems = mssqlTable('ORDER_ITEMS', {
+  id: int('id').primaryKey().identity(),
+  orderId: int('order_id').notNull().references(() => orders.id, { onDelete: 'cascade' }),
+  menuId: int('menu_id').references(() => menuItems.id, { onDelete: 'set null' }),
+  stallId: int('stall_id'),
+  stallName: nvarchar('stall_name', { length: 100 }),
+  menuName: nvarchar('menu_name', { length: 100 }).notNull(),
+  unitPrice: int('unit_price').notNull(),
+  quantity: int('quantity').notNull(),
+  subtotal: int('subtotal').notNull(),
 });
 
 export const reviews = mssqlTable('REVIEWS', {

@@ -40,9 +40,17 @@ export class ReviewController {
     }
   }
 
-  async deleteReview(req: Request, res: Response) {
+  async deleteReview(req: AuthRequest, res: Response) {
     try {
-      const data = await this.service.deleteReview(Number(req.params.id));
+      if (!req.user) {
+        return res
+          .status(401)
+          .json({ status: 'fail', message: 'Anda belum login' });
+      }
+      const data = await this.service.deleteReview(
+        Number(req.params.id),
+        req.user.id,
+      );
 
       if (!data) {
         return res

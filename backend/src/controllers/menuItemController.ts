@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import { MenuItemService } from '../services/menuItemService.ts';
 import { sendError } from '../utils/errors.ts';
+import type { AuthRequest } from '../utils/auth.ts';
 
 export class MenuItemController {
   private service: MenuItemService;
@@ -30,27 +31,40 @@ export class MenuItemController {
     }
   };
 
-  create = async (req: Request, res: Response): Promise<Response> => {
+  create = async (req: AuthRequest, res: Response): Promise<Response> => {
     try {
-      const data = await this.service.create(req.body ?? {});
+      if (!req.user) {
+        return res.status(401).json({ status: 'fail', message: 'Anda belum login' });
+      }
+      const data = await this.service.create(req.body ?? {}, req.user);
       return res.status(201).json({ status: 'success', data });
     } catch (error) {
       return sendError(res, error);
     }
   };
 
-  update = async (req: Request, res: Response): Promise<Response> => {
+  update = async (req: AuthRequest, res: Response): Promise<Response> => {
     try {
-      const data = await this.service.update(Number(req.params.id), req.body ?? {});
+      if (!req.user) {
+        return res.status(401).json({ status: 'fail', message: 'Anda belum login' });
+      }
+      const data = await this.service.update(
+        Number(req.params.id),
+        req.body ?? {},
+        req.user,
+      );
       return res.status(200).json({ status: 'success', data });
     } catch (error) {
       return sendError(res, error);
     }
   };
 
-  remove = async (req: Request, res: Response): Promise<Response> => {
+  remove = async (req: AuthRequest, res: Response): Promise<Response> => {
     try {
-      const data = await this.service.remove(Number(req.params.id));
+      if (!req.user) {
+        return res.status(401).json({ status: 'fail', message: 'Anda belum login' });
+      }
+      const data = await this.service.remove(Number(req.params.id), req.user);
       return res.status(200).json({ status: 'success', data });
     } catch (error) {
       return sendError(res, error);

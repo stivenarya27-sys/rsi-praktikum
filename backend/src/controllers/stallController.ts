@@ -80,7 +80,7 @@ export class StallController {
       const stall = await this.stallService.createStall({
         ...req.body,
         ownerId: req.user.id,
-      });
+      }, req.user.id);
       return res.status(201).json({ status: 'success', data: stall });
     } catch (error) {
       return this.handleError(res, error);
@@ -105,9 +105,17 @@ export class StallController {
     }
   };
 
-  deleteStall = async (req: Request, res: Response): Promise<Response> => {
+  deleteStall = async (req: AuthRequest, res: Response): Promise<Response> => {
     try {
-      const stall = await this.stallService.deleteStall(Number(req.params.id));
+      if (!req.user) {
+        return res
+          .status(401)
+          .json({ status: 'fail', message: 'Anda belum login' });
+      }
+      const stall = await this.stallService.deleteStall(
+        Number(req.params.id),
+        req.user.id,
+      );
       return res.status(200).json({ status: 'success', data: stall });
     } catch (error) {
       return this.handleError(res, error);
