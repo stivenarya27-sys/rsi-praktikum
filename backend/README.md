@@ -22,7 +22,27 @@ sqlcmd -S localhost -E -C -i ..\db\00-setup-mixed-mode.sql       # sekali saja
 sqlcmd -S localhost -E -C -i ..\db\01-create-database-and-user.sql
 sqlcmd -S localhost -E -C -i ..\db\02-schema.sql
 sqlcmd -S localhost -E -C -i ..\db\03-seed.sql
+sqlcmd -S localhost -E -C -i ..\db\04-trigger.sql
+sqlcmd -S localhost -E -C -i ..\db\05-audit-permissions.sql
 ```
+
+`01-create-database-and-user.sql` contains a password placeholder; replace it only in a local copy before creating a new login. The schema includes `ORDERS` and `ORDER_ITEMS`. Order creation is available to authenticated customers at `POST /api/v1/orders`; administrators update order status at `PATCH /api/v1/orders/:id/status`. Both mutations and their audit records are committed atomically.
+
+`02-schema.sql` also upgrades an existing `AUDIT_LOGS.metadata` column to `NVARCHAR(MAX)` when needed so login/logout metadata can be stored as JSON.
+
+Mutations for `MENU_ITEMS`, `ORDERS`, `STALLS`, and `REVIEWS` write audit records in the same SQL transaction. Stall deletion also records the menu and review rows removed by its database cascades. Review comment text is not copied into audit metadata.
+
+Order creation body:
+
+```json
+{
+  "phone": "081234567890",
+  "note": "Tanpa sambal",
+  "items": [{ "menuItemId": 1, "quantity": 2 }]
+}
+```
+
+The customer identity and name come from the authenticated account, the server reads menu prices from SQL Server, and payment method defaults to `cash`. The response includes the created order and its item snapshots.
 
 ---
 
@@ -63,7 +83,7 @@ Copy-Item .env.example .env
 DB_SERVER=localhost
 DB_PORT=1433
 DB_USER=praktikum_user
-DB_PASSWORD=Praktikum2026!
+DB_PASSWORD=password_yang_dibuat_lokal
 DB_NAME=review_kantin
 DB_ENCRYPT=false
 DB_TRUST_SERVER_CERTIFICATE=true

@@ -49,6 +49,89 @@ BEGIN
 END
 GO
 
+-- ---------------------------------------------------------------- ORDERS
+IF OBJECT_ID('dbo.ORDERS', 'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.ORDERS (
+        id             INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_ORDERS PRIMARY KEY,
+        order_code     NVARCHAR(30) NOT NULL CONSTRAINT UQ_ORDERS_order_code UNIQUE,
+        customer_id    INT NOT NULL,
+        customer_name  NVARCHAR(160) NOT NULL,
+        phone          NVARCHAR(40) NOT NULL,
+        payment_method NVARCHAR(40) NOT NULL
+            CONSTRAINT CK_ORDERS_payment_method CHECK (payment_method = 'cash'),
+        note           NVARCHAR(200) NULL,
+        total          INT NOT NULL CONSTRAINT CK_ORDERS_total CHECK (total >= 0),
+        status         NVARCHAR(40) NOT NULL
+            CONSTRAINT DF_ORDERS_status DEFAULT ('pending')
+            CONSTRAINT CK_ORDERS_status CHECK (
+                status IN ('pending', 'confirmed', 'preparing', 'ready', 'completed', 'cancelled')
+            ),
+        created_at     DATETIME2(0) NOT NULL CONSTRAINT DF_ORDERS_created_at DEFAULT SYSUTCDATETIME(),
+        CONSTRAINT FK_ORDERS_USERS FOREIGN KEY (customer_id) REFERENCES dbo.USERS (id)
+    );
+END
+GO
+
+-- Keep the status values in sync with the API, including on an existing database.
+BEGIN TRY
+    BEGIN TRANSACTION;
+
+    IF EXISTS (
+        SELECT 1
+        FROM sys.check_constraints
+        WHERE parent_object_id = OBJECT_ID('dbo.ORDERS')
+          AND name = 'CK_ORDERS_status'
+    )
+        ALTER TABLE dbo.ORDERS DROP CONSTRAINT CK_ORDERS_status;
+
+    ALTER TABLE dbo.ORDERS WITH CHECK ADD CONSTRAINT CK_ORDERS_status CHECK (
+        status IN ('pending', 'confirmed', 'preparing', 'ready', 'completed', 'cancelled')
+    );
+    ALTER TABLE dbo.ORDERS CHECK CONSTRAINT CK_ORDERS_status;
+
+    COMMIT TRANSACTION;
+END TRY
+BEGIN CATCH
+    IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+    THROW;
+END CATCH;
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_ORDERS_customer_id' AND object_id = OBJECT_ID('dbo.ORDERS'))
+    CREATE INDEX IX_ORDERS_customer_id ON dbo.ORDERS (customer_id);
+GO
+
+-- ----------------------------------------------------------- ORDER_ITEMS
+IF OBJECT_ID('dbo.ORDER_ITEMS', 'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.ORDER_ITEMS (
+        id         INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_ORDER_ITEMS PRIMARY KEY,
+        order_id   INT NOT NULL,
+        menu_id    INT NULL,
+        stall_id   INT NULL,
+        stall_name NVARCHAR(100) NULL,
+        menu_name  NVARCHAR(100) NOT NULL,
+        unit_price INT NOT NULL CONSTRAINT CK_ORDER_ITEMS_unit_price CHECK (unit_price >= 0),
+        quantity   INT NOT NULL CONSTRAINT CK_ORDER_ITEMS_quantity CHECK (quantity > 0),
+        subtotal   INT NOT NULL CONSTRAINT CK_ORDER_ITEMS_subtotal CHECK (subtotal >= 0),
+        CONSTRAINT UQ_ORDER_ITEMS_order_menu UNIQUE (order_id, menu_id),
+        CONSTRAINT FK_ORDER_ITEMS_ORDERS FOREIGN KEY (order_id)
+            REFERENCES dbo.ORDERS (id) ON DELETE CASCADE,
+        CONSTRAINT FK_ORDER_ITEMS_MENU FOREIGN KEY (menu_id)
+            REFERENCES dbo.MENU_ITEMS (id) ON DELETE SET NULL
+    );
+END
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_ORDER_ITEMS_order_id' AND object_id = OBJECT_ID('dbo.ORDER_ITEMS'))
+    CREATE INDEX IX_ORDER_ITEMS_order_id ON dbo.ORDER_ITEMS (order_id);
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_ORDER_ITEMS_stall_id' AND object_id = OBJECT_ID('dbo.ORDER_ITEMS'))
+    CREATE INDEX IX_ORDER_ITEMS_stall_id ON dbo.ORDER_ITEMS (stall_id);
+GO
+
 -- -------------------------------------------------------------- REVIEWS
 IF OBJECT_ID('dbo.REVIEWS', 'U') IS NULL
 BEGIN
@@ -122,6 +205,39 @@ BEGIN
             REFERENCES dbo.USERS (id)
     );
 END
+GO
+
+-- Tabel AUDIT_LOGS dari tugas sebelumnya mungkin belum memiliki metadata
+-- atau kolomnya belum cukup besar untuk menyimpan JSON audit.
+IF COL_LENGTH('dbo.AUDIT_LOGS', 'metadata') IS NULL
+BEGIN
+    ALTER TABLE dbo.AUDIT_LOGS ADD metadata NVARCHAR(MAX) NULL;
+END
+GO
+
+IF EXISTS (
+    SELECT 1
+    FROM sys.columns
+    WHERE object_id = OBJECT_ID('dbo.AUDIT_LOGS')
+      AND name = 'metadata'
+      AND (system_type_id <> TYPE_ID('nvarchar') OR max_length <> -1)
+)
+BEGIN
+    ALTER TABLE dbo.AUDIT_LOGS ALTER COLUMN metadata NVARCHAR(MAX) NULL;
+END
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_AUDIT_LOGS_created_at_id' AND object_id = OBJECT_ID('dbo.AUDIT_LOGS'))
+    CREATE INDEX IX_AUDIT_LOGS_created_at_id ON dbo.AUDIT_LOGS (created_at DESC, id DESC);
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_AUDIT_LOGS_user_created_at' AND object_id = OBJECT_ID('dbo.AUDIT_LOGS'))
+    CREATE INDEX IX_AUDIT_LOGS_user_created_at ON dbo.AUDIT_LOGS (user_id, created_at DESC);
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_AUDIT_LOGS_action_target_created_at' AND object_id = OBJECT_ID('dbo.AUDIT_LOGS'))
+    CREATE INDEX IX_AUDIT_LOGS_action_target_created_at
+        ON dbo.AUDIT_LOGS (action, target_table, created_at DESC);
 GO
 
 PRINT 'Skema selesai.';

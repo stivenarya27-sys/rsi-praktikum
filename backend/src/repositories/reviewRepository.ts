@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { getDb } from '../db/index.ts';
+import type { DbExecutor } from '../db/types.ts';
 import { reviews, users, stalls } from '../db/schema.ts';
 
 export interface ReviewInput {
@@ -34,8 +35,22 @@ export class ReviewRepository {
       .orderBy(reviews.id);
   }
 
-  async create(input: ReviewInput) {
-    const db = await getDb();
+  async findById(id: number, executor?: DbExecutor) {
+    const db = executor ?? (await getDb());
+    const rows = await db.select().from(reviews).where(eq(reviews.id, id));
+    return rows[0];
+  }
+
+  async findByStallId(stallId: number, executor?: DbExecutor) {
+    const db = executor ?? (await getDb());
+    return db
+      .select({ id: reviews.id })
+      .from(reviews)
+      .where(eq(reviews.stallId, stallId));
+  }
+
+  async create(input: ReviewInput, executor?: DbExecutor) {
+    const db = executor ?? (await getDb());
 
     const rows = await db
       .insert(reviews)
@@ -51,8 +66,8 @@ export class ReviewRepository {
     return rows[0];
   }
 
-  async remove(id: number) {
-    const db = await getDb();
+  async remove(id: number, executor?: DbExecutor) {
+    const db = executor ?? (await getDb());
 
     const rows = await db
       .delete(reviews)

@@ -1,5 +1,6 @@
 import { and, count, desc, eq, gte, lt, sql, type SQL } from 'drizzle-orm';
 import { getDb } from '../db/index.ts';
+import type { DbExecutor } from '../db/types.ts';
 import { auditLogs, users } from '../db/schema.ts';
 
 export interface AuditInput {
@@ -90,8 +91,8 @@ function buildWhere(filters: AuditFilters): SQL | undefined {
 
 export class AuditRepository {
   // Audit hanya boleh ditambah (append-only). Tidak ada update/delete.
-  async insert(input: AuditInput) {
-    const db = await getDb();
+  async insert(input: AuditInput, executor?: DbExecutor) {
+    const db = executor ?? (await getDb());
 
     const rows = await db
       .insert(auditLogs)

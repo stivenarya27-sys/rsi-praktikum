@@ -36,6 +36,16 @@ const doc = {
       isAvailable: true,
     },
 
+    OrderInput: {
+      $phone: '081234567890',
+      note: 'Tanpa sambal',
+      $items: [{ menuItemId: 1, quantity: 2 }],
+    },
+
+    OrderStatusInput: {
+      $status: 'preparing',
+    },
+
     ReviewInput: {
       $rating: 5,
       comment: 'Makanannya enak dan pelayanannya cepat',
@@ -61,4 +71,4 @@ const doc = {
 const outputFile = './swagger-output.json';
 const endpointsFiles = ['./src/index.ts'];
 
-swaggerAutogen()(outputFile, endpointsFiles, doc);
+swaggerAutogen({ autoHeaders: false })(outputFile, endpointsFiles, doc);

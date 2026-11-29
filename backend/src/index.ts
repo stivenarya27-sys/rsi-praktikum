@@ -20,6 +20,7 @@ import { reviewRouter } from './routes/reviewRouter.ts';
 import { likeRouter } from './routes/likeRouter.ts';
 import { flagRouter } from './routes/flagRouter.ts';
 import { auditRouter } from './routes/auditRouter.ts';
+import { orderRouter } from './routes/orderRouter.ts';
 
 const app: Application = express();
 const PORT = 3000;
@@ -78,6 +79,7 @@ app.use('/api/v1/likes', likeRouter);
 app.use('/api/v1/flags', flagRouter);
 app.use('/api/v1/audit-logs', auditRouter);
 app.use('/api/audit-logs', auditRouter);
+app.use('/api/v1/orders', orderRouter);
 
 // Rute tidak dikenal -> JSON
 app.use((req: Request, res: Response) => {

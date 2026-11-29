@@ -1,7 +1,9 @@
 import {
   AuditRepository,
+  type AuditInput,
   type AuditFilters,
 } from '../repositories/auditRepository.ts';
+import type { NodeMsSqlTransaction } from 'drizzle-orm/node-mssql';
 import type { Role } from '../repositories/userRepository.ts';
 import type { ClientInfo } from '../utils/clientInfo.ts';
 import { AppError } from '../utils/errors.ts';
@@ -43,6 +45,13 @@ export class AuditService {
     } catch (error) {
       console.error(`Audit ${action} gagal dicatat:`, error);
     }
+  }
+
+  async recordMutation(
+    input: AuditInput,
+    transaction: NodeMsSqlTransaction,
+  ): Promise<void> {
+    await this.repository.insert(input, transaction);
   }
 
   async list(filters: AuditFilters) {

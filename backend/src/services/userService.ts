@@ -177,7 +177,7 @@ export class UserService {
       },
     );
 
-        // Best-effort: kegagalan menulis audit tidak menggagalkan login
+    // Best-effort: kegagalan menulis audit tidak menggagalkan login
     await this.audit.recordAuth('LOGIN', user, client, 'success');
 
     const { passwordHash, ...safeUser } = user;
